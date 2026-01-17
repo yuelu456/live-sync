@@ -6,12 +6,20 @@ Audio Player - 音频播放模块
 import os
 import platform
 import json
+import logging
 from typing import Optional
 
 try:
     import pygame
 except ImportError:
     pygame = None
+
+# 配置日志
+logger = logging.getLogger("AudioPlayer")
+logger.setLevel(logging.INFO)
+handler = logging.StreamHandler()
+handler.setFormatter(logging.Formatter("[AudioPlayer] [%(levelname)s] %(message)s"))
+logger.addHandler(handler)
 
 
 class AudioPlayer:
@@ -28,6 +36,7 @@ class AudioPlayer:
 
         # 加载配置
         self.config = self._load_config()
+        logger.info(f"AudioPlayer initialized, bg_sound: {self.config.get('background_sound')}, volume: {self.config.get('background_volume')}")
 
     def _load_config(self) -> dict:
         """加载配置文件"""
@@ -87,6 +96,8 @@ class AudioPlayer:
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"音频文件不存在: {file_path}")
 
+        logger.info(f"Playing audio: {file_path}, bg_sound: {bg_sound}, mixer_mode: {use_mixer}")
+
         # 使用混合模式播放（带背景音）
         if use_mixer and bg_sound:
             from src.audio_mixer import AudioMixer
@@ -117,8 +128,9 @@ class AudioPlayer:
         # 清理临时文件
         try:
             os.remove(file_path)
+            logger.debug(f"Cleaned up temp file: {file_path}")
         except OSError:
-            pass  # 忽略删除失败
+            logger.warning(f"Failed to clean up temp file: {file_path}")
 
     def play_with_background(
         self,
@@ -185,13 +197,15 @@ class AudioPlayerSimple:
         Args:
             file_path: 音频文件路径 (仅支持 WAV)
         """
+        logger.info(f"Playing with winsound: {file_path}")
         import winsound
         winsound.PlaySound(file_path, winsound.SND_FILENAME)
         # 清理临时文件
         try:
             os.remove(file_path)
+            logger.debug(f"Cleaned up temp file: {file_path}")
         except OSError:
-            pass
+            logger.warning(f"Failed to clean up temp file: {file_path}")
 
 
 if __name__ == "__main__":
