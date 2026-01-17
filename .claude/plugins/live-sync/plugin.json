@@ -1,0 +1,25 @@
+{
+  "name": "live-sync",
+  "displayName": "Live Sync",
+  "description": "有声同步 - 让 AI 成为你的项目语音协作者",
+  "version": "1.0.0",
+  "author": "Developer",
+  "repository": "",
+  "license": "MIT",
+  "skills": [
+    {
+      "path": "skills/live-sync",
+      "name": "live-sync"
+    }
+  ],
+  "hooks": [],
+  "config": [],
+  "entrypoints": [
+    {
+      "type": "command",
+      "name": "live-sync",
+      "command": "python ${PLUGIN_ROOT}/src/live_sync.py",
+      "description": "有声同步 - 生成语音简报和汇报"
+    }
+  ]
+}

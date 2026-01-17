@@ -1,0 +1,10 @@
+# Live-Sync 依赖配置
+# 有声同步 - 让 AI 成为你的项目语音协作者
+
+# 核心依赖
+edge-tts>=6.1.0          # 微软文字转语音
+pygame>=2.5.0            # 音频播放 (Windows)
+anthropic>=0.25.0        # Claude API 集成
+
+# 可选依赖
+# playsound>=1.3.0       # 备选音频播放库 (Windows)
