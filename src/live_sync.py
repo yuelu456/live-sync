@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(_SCRIPT_DIR, '..'))
 from src.tts_engine import TTSEngine
 from src.audio_player import AudioPlayer
 from src.prompts import format_prompt
+from src.llm_client import LLMClient, ModelType
 
 
 def get_git_diff() -> str:
@@ -43,57 +44,43 @@ def get_git_commit_message() -> str:
         return ""
 
 
-def generate_script_with_claude(template: str, **kwargs) -> str:
+def generate_script(template: str, model: str = None, **kwargs) -> str:
     """
-    调用 Claude API 生成语音脚本
+    调用 LLM 生成语音脚本
 
     Args:
-        template: Prompt 模板
+        template: Prompt 模板类型 ("plan", "commit")
+        model: 模型选择 ("minimax", "zhipu", "anthropic")
         **kwargs: 格式化参数
 
     Returns:
         生成的语音脚本
     """
-    # 尝试导入 anthropic
-    try:
-        import anthropic
-    except ImportError:
-        print("警告: 未安装 anthropic 库，使用默认脚本")
-        return "这是测试语音，Claude 集成功能需要安装 anthropic 库。"
-
-    # 获取 API key
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        print("警告: 未设置 ANTHROPIC_API_KEY 环境变量")
-        return "请设置 ANTHROPIC_API_KEY 环境变量以使用 AI 生成功能。"
-
     # 格式化 Prompt
     prompt = format_prompt(template, **kwargs)
 
-    try:
-        client = anthropic.Anthropic(api_key=api_key)
-        response = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=300,
-            messages=[{"role": "user", "content": prompt}]
-        )
-        return response.content[0].text.strip()
-    except Exception as e:
-        print(f"调用 Claude API 失败: {e}")
-        return f"生成语音脚本失败: {e}"
+    # 获取模型类型
+    model_type = ModelType(model.lower()) if model else None
+
+    # 调用 LLM
+    client = LLMClient(model_type)
+    print(f"使用模型: {client.model_type.value} ({client.config['model']})")
+
+    return client.generate(prompt)
 
 
-def plan_brief(plan: str) -> None:
+def plan_brief(plan: str, model: str = None) -> None:
     """
     有声计划 - 为代码计划生成语音简报
 
     Args:
         plan: 代码计划内容
+        model: 模型选择
     """
     print("正在生成有声计划...")
 
     # 生成语音脚本
-    script = generate_script_with_claude("plan", plan=plan)
+    script = generate_script("plan", model=model, plan=plan)
     print(f"语音脚本: {script}")
 
     # 生成并播放语音
@@ -109,8 +96,13 @@ def plan_brief(plan: str) -> None:
         print(f"语音生成/播放失败: {e}")
 
 
-def commit_brief() -> None:
-    """有声汇报 - 为 git commit 生成语音汇报"""
+def commit_brief(model: str = None) -> None:
+    """
+    有声汇报 - 为 git commit 生成语音汇报
+
+    Args:
+        model: 模型选择
+    """
     print("正在生成有声汇报...")
 
     # 获取 git 改动
@@ -118,7 +110,7 @@ def commit_brief() -> None:
     print(f"Git 改动: {diff}")
 
     # 生成语音脚本
-    script = generate_script_with_claude("commit", diff=diff)
+    script = generate_script("commit", model=model, diff=diff)
     print(f"语音脚本: {script}")
 
     # 生成并播放语音
@@ -152,13 +144,28 @@ def test_tts() -> None:
         print(f"测试失败: {e}")
 
 
+def test_llm(model: str = None) -> None:
+    """测试 LLM 功能"""
+    print("测试 LLM 功能...")
+
+    test_prompt = "用一句话介绍 Live-Sync 有声同步工具"
+
+    try:
+        script = generate_script("plan", model=model, plan=test_prompt)
+        print(f"生成的脚本: {script}")
+    except Exception as e:
+        print(f"测试失败: {e}")
+
+
 def main():
     """主入口"""
     import argparse
 
     parser = argparse.ArgumentParser(description="Live-Sync: 有声同步")
-    parser.add_argument("command", choices=["plan-brief", "commit-brief", "test"],
-                       help="命令: plan-brief(有声计划), commit-brief(有声汇报), test(测试)")
+    parser.add_argument("command", choices=["plan-brief", "commit-brief", "test-tts", "test-llm"],
+                       help="命令: plan-brief(有声计划), commit-brief(有声汇报), test-tts(测试TTS), test-llm(测试LLM)")
+    parser.add_argument("--model", "-m", choices=["minimax", "zhipu", "anthropic"],
+                       help="指定模型: minimax, zhipu, anthropic")
 
     args = parser.parse_args()
 
@@ -169,13 +176,16 @@ def main():
             print("错误: 需要提供计划内容")
             print("用法: echo '计划内容' | python live_sync.py plan-brief")
             sys.exit(1)
-        plan_brief(plan)
+        plan_brief(plan, model=args.model)
 
     elif args.command == "commit-brief":
-        commit_brief()
+        commit_brief(model=args.model)
 
-    elif args.command == "test":
+    elif args.command == "test-tts":
         test_tts()
+
+    elif args.command == "test-llm":
+        test_llm(model=args.model)
 
 
 if __name__ == "__main__":
