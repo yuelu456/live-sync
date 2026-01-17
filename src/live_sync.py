@@ -17,15 +17,19 @@ from src.llm_client import LLMClient, ModelType
 
 
 def get_git_diff() -> str:
-    """获取 git 暂存区的改动摘要"""
+    """获取最近一次 commit 的改动摘要"""
     try:
         result = subprocess.run(
-            ["git", "diff", "--cached", "--stat"],
+            ["git", "show", "--stat", "HEAD"],
             capture_output=True,
             text=True,
             check=True
         )
-        return result.stdout.strip() or "暂无改动"
+        # 提取关键信息，去掉冗余行
+        lines = result.stdout.strip().split('\n')
+        # 取前几行和文件统计
+        summary_lines = [l for l in lines if l and not l.startswith('commit') and not l.startswith('Author') and not l.startswith('Date')]
+        return '\n'.join(summary_lines[:8]) if summary_lines else "暂无改动"
     except subprocess.CalledProcessError:
         return "无法获取 git 改动"
 

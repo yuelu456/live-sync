@@ -57,8 +57,8 @@ class LLMClient:
         if "claude" in model_name or os.environ.get("ANTHROPIC_API_KEY"):
             return ModelType.ANTHROPIC
 
-        # 默认使用 MiniMax（按用户优先级）
-        return ModelType.MINIMAX
+        # 默认使用智谱 AI（按用户设置）
+        return ModelType.ZHIPU
 
     def _get_api_key(self) -> str:
         """获取 API Key"""
