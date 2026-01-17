@@ -1,21 +1,6 @@
-/**
- * Live-Sync 配置文件
- * 背景音效设置
- */
-
 {
-  // 背景音类型: "keyboard"(键盘声), "office"(办公室白噪声), "both"(两者都要), null(禁用)
   "background_sound": "both",
-
-  // 背景音音量: 0.0 - 1.0
-  // 微弱: 0.1 (10%)
-  // 适中: 0.2 (20%)
-  // 明显: 0.3 (30%)
   "background_volume": 0.1,
-
-  // 默认模型: "minimax", "zhipu", "anthropic"
-  "default_model": "minimax",
-
-  // TTS 音色: "male"(磁性男声), "female"(亲和女声)
+  "default_model": "zhipu",
   "tts_voice": "male"
 }
