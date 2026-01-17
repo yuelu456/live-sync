@@ -57,20 +57,11 @@ class LLMClient:
         if "claude" in model_name or "anthropic" in model_name:
             return ModelType.ANTHROPIC
 
-        # 2. 检查 Claude Code 的 ANTHROPIC_MODEL 环境变量
-        anthropic_model = os.environ.get("ANTHROPIC_MODEL", "").lower()
-        if anthropic_model:
-            if "minimax" in anthropic_model:
-                return ModelType.MINIMAX
-            if "claude" in anthropic_model:
-                return ModelType.ANTHROPIC
-            # 如果是其他模型名，回落到 API Key 检测
-
-        # 3. 检查 API Key 环境变量
-        if os.environ.get("MINIMAX_API_KEY"):
-            return ModelType.MINIMAX
+        # 2. 检查 API Key 环境变量
         if os.environ.get("ZHIPU_API_KEY"):
             return ModelType.ZHIPU
+        if os.environ.get("MINIMAX_API_KEY"):
+            return ModelType.MINIMAX
         if os.environ.get("ANTHROPIC_API_KEY"):
             return ModelType.ANTHROPIC
 
