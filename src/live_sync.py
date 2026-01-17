@@ -23,15 +23,20 @@ def get_git_diff() -> str:
             ["git", "show", "--stat", "HEAD"],
             capture_output=True,
             text=True,
-            check=True
+            check=True,
+            encoding='utf-8',  # 明确指定编码
+            errors='replace'   # 处理编码问题
         )
+        output = result.stdout or ""
         # 提取关键信息，去掉冗余行
-        lines = result.stdout.strip().split('\n')
+        lines = output.strip().split('\n')
         # 取前几行和文件统计
         summary_lines = [l for l in lines if l and not l.startswith('commit') and not l.startswith('Author') and not l.startswith('Date')]
         return '\n'.join(summary_lines[:8]) if summary_lines else "暂无改动"
     except subprocess.CalledProcessError:
         return "无法获取 git 改动"
+    except Exception as e:
+        return f"获取 git 改动出错: {e}"
 
 
 def get_git_commit_message() -> str:
