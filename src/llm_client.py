@@ -5,8 +5,16 @@ LLM Client - 多模型支持
 import os
 import json
 import httpx
+import logging
 from typing import Optional
 from enum import Enum
+
+# 配置日志
+logger = logging.getLogger("LLM-Client")
+logger.setLevel(logging.INFO)
+handler = logging.StreamHandler()
+handler.setFormatter(logging.Formatter("[LLM-Client] [%(levelname)s] %(message)s"))
+logger.addHandler(handler)
 
 
 class ModelType(Enum):
@@ -44,28 +52,37 @@ class LLMClient:
         """
         self.model_type = model_type or self._detect_model()
         self.config = self.CONFIGS[self.model_type]
+        logger.info(f"LLMClient initialized, model: {self.model_type.value} ({self.config['model']})")
 
     def _detect_model(self) -> ModelType:
         """从环境变量检测使用的模型"""
         # 1. 优先检查显式指定的模型 (LIVESYNC_MODEL)
         model_name = os.environ.get("LIVESYNC_MODEL", "").lower()
+        logger.debug(f"Detecting model, LIVESYNC_MODEL: {model_name}")
 
         if "minimax" in model_name:
+            logger.info("Detected MiniMax via LIVESYNC_MODEL")
             return ModelType.MINIMAX
         if "zhipu" in model_name or "glm" in model_name:
+            logger.info("Detected Zhipu AI via LIVESYNC_MODEL")
             return ModelType.ZHIPU
         if "claude" in model_name or "anthropic" in model_name:
+            logger.info("Detected Anthropic via LIVESYNC_MODEL")
             return ModelType.ANTHROPIC
 
         # 2. 检查 API Key 环境变量
         if os.environ.get("ZHIPU_API_KEY"):
+            logger.info("Detected Zhipu AI via ZHIPU_API_KEY")
             return ModelType.ZHIPU
         if os.environ.get("MINIMAX_API_KEY"):
+            logger.info("Detected MiniMax via MINIMAX_API_KEY")
             return ModelType.MINIMAX
         if os.environ.get("ANTHROPIC_API_KEY"):
+            logger.info("Detected Anthropic via ANTHROPIC_API_KEY")
             return ModelType.ANTHROPIC
 
         # 默认使用智谱 AI
+        logger.info("No API Key detected, using default Zhipu AI")
         return ModelType.ZHIPU
 
     def _get_api_key(self) -> str:
@@ -89,8 +106,10 @@ class LLMClient:
         Returns:
             生成的文本
         """
+        logger.info(f"Starting generation, max_tokens={max_tokens}")
         api_key = self._get_api_key()
         if not api_key:
+            logger.warning("API Key not configured, using fallback response")
             return self._get_fallback_response(prompt)
 
         if self.model_type == ModelType.MINIMAX:
@@ -104,6 +123,7 @@ class LLMClient:
 
     def _call_minimax(self, prompt: str, api_key: str, max_tokens: int) -> str:
         """调用 MiniMax API"""
+        logger.info("Calling MiniMax API...")
         try:
             headers = {
                 "Authorization": f"Bearer {api_key}",
@@ -140,6 +160,7 @@ class LLMClient:
 
     def _call_zhipu(self, prompt: str, api_key: str, max_tokens: int) -> str:
         """调用智谱 AI API"""
+        logger.info("Calling Zhipu AI API...")
         try:
             headers = {
                 "Authorization": f"Bearer {api_key}",
@@ -176,6 +197,7 @@ class LLMClient:
 
     def _call_anthropic(self, prompt: str, api_key: str, max_tokens: int) -> str:
         """调用 Anthropic Claude API"""
+        logger.info("Calling Anthropic API...")
         try:
             import anthropic
             client = anthropic.Anthropic(api_key=api_key)
@@ -184,13 +206,14 @@ class LLMClient:
                 max_tokens=max_tokens,
                 messages=[{"role": "user", "content": prompt}]
             )
+            logger.info("Anthropic API call successful")
             return response.content[0].text.strip()
 
         except ImportError:
-            print("警告: 未安装 anthropic 库")
+            logger.warning("anthropic library not installed")
             return self._get_fallback_response(prompt)
         except Exception as e:
-            print(f"Anthropic API 错误: {e}")
+            logger.error(f"Anthropic API error: {e}")
             return self._get_fallback_response(prompt)
 
     def _get_fallback_response(self, prompt: str) -> str:

@@ -10,6 +10,10 @@
     {
       "path": "skills/live-sync",
       "name": "live-sync"
+    },
+    {
+      "path": "skills/voice-plan",
+      "name": "voice-plan"
     }
   ],
   "hooks": [],

@@ -47,6 +47,20 @@ PROMPT_PLAN_DETAILED = """你是开发者的语音助手（导师角色）。
 请直接输出语音脚本内容，不需要额外说明。
 """
 
+# 有声计划 Prompt (亢奋型)
+PROMPT_PLAN_EXCITED = """你是开发者的能量伙伴！用户即将开始一个超棒的开发计划，语音要充满干劲和激情！
+
+计划内容：
+{plan}
+
+要求：
+1. 语气：亢奋、激情、充满能量！像在喊口号一样有感染力
+2. 开头示例："开工！让我们搞点大事情！"
+3. 结尾：来一句激励的口号！
+4. 长度：约 30 秒的语音内容
+
+直接输出语音脚本！"""
+
 # 有声汇报 Prompt (详细版)
 PROMPT_COMMIT_DETAILED = """你是开发者的数字替身。
 
@@ -67,6 +81,7 @@ PROMPT_COMMIT_DETAILED = """你是开发者的数字替身。
 PROMPTS = {
     "plan": PROMPT_PLAN,
     "plan_detailed": PROMPT_PLAN_DETAILED,
+    "plan_excited": PROMPT_PLAN_EXCITED,
     "commit": PROMPT_COMMIT,
     "commit_detailed": PROMPT_COMMIT_DETAILED,
 }
@@ -77,12 +92,32 @@ def get_prompt(prompt_type: str = "plan") -> str:
     获取指定类型的 Prompt
 
     Args:
-        prompt_type: Prompt 类型 ("plan", "plan_detailed", "commit", "commit_detailed")
+        prompt_type: Prompt 类型 ("plan", "plan_detailed", "plan_excited", "commit", "commit_detailed")
 
     Returns:
         Prompt 模板字符串
     """
     return PROMPTS.get(prompt_type, PROMPTS["plan"])
+
+
+def get_prompt_by_tone(tone: str = "encouraging", is_plan: bool = True) -> str:
+    """
+    根据语气类型获取对应的 Prompt
+
+    Args:
+        tone: 语气类型 ("encouraging", "excited", "professional")
+        is_plan: 是否是计划类型 (True=plan, False=commit)
+
+    Returns:
+        Prompt 模板字符串
+    """
+    tone_map = {
+        "encouraging": "plan_detailed" if is_plan else "commit",
+        "excited": "plan_excited" if is_plan else "commit",
+        "professional": "plan" if is_plan else "commit",
+    }
+    prompt_key = tone_map.get(tone, "plan" if is_plan else "commit")
+    return PROMPTS.get(prompt_key, PROMPTS["plan" if is_plan else "commit"])
 
 
 def format_prompt(prompt_type: str, **kwargs) -> str:

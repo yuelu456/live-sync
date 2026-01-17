@@ -4,12 +4,20 @@ TTS Engine - Edge-TTS 语音引擎封装
 """
 import asyncio
 import os
+import logging
 from typing import Optional
 
 try:
     import edge_tts
 except ImportError:
     edge_tts = None
+
+# 配置日志
+logger = logging.getLogger("TTS-Engine")
+logger.setLevel(logging.INFO)
+handler = logging.StreamHandler()
+handler.setFormatter(logging.Formatter("[TTS-Engine] [%(levelname)s] %(message)s"))
+logger.addHandler(handler)
 
 
 class TTSEngine:
@@ -33,6 +41,7 @@ class TTSEngine:
             raise ImportError("请安装 edge-tts: pip install edge-tts")
 
         self.voice = self.VOICES.get(voice, self.VOICES["male"])
+        logger.info(f"TTSEngine initialized, voice: {voice} -> {self.voice}")
 
     async def _generate_async(self, text: str) -> str:
         """
@@ -44,9 +53,11 @@ class TTSEngine:
         Returns:
             生成的音频文件路径
         """
+        logger.info(f"Starting TTS generation, text length: {len(text)} chars")
         communicate = edge_tts.Communicate(text, self.voice)
         output_file = f"temp_{os.getpid()}.mp3"
         await communicate.save(output_file)
+        logger.info(f"TTS generated: {output_file}")
         return output_file
 
     def generate(self, text: str) -> str:
