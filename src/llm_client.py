@@ -47,17 +47,34 @@ class LLMClient:
 
     def _detect_model(self) -> ModelType:
         """从环境变量检测使用的模型"""
-        # 优先检查显式指定的模型
+        # 1. 优先检查显式指定的模型 (LIVESYNC_MODEL)
         model_name = os.environ.get("LIVESYNC_MODEL", "").lower()
 
-        if "minimax" in model_name or os.environ.get("MINIMAX_API_KEY"):
+        if "minimax" in model_name:
             return ModelType.MINIMAX
-        if "zhipu" in model_name or os.environ.get("ZHIPU_API_KEY"):
+        if "zhipu" in model_name or "glm" in model_name:
             return ModelType.ZHIPU
-        if "claude" in model_name or os.environ.get("ANTHROPIC_API_KEY"):
+        if "claude" in model_name or "anthropic" in model_name:
             return ModelType.ANTHROPIC
 
-        # 默认使用智谱 AI（按用户设置）
+        # 2. 检查 Claude Code 的 ANTHROPIC_MODEL 环境变量
+        anthropic_model = os.environ.get("ANTHROPIC_MODEL", "").lower()
+        if anthropic_model:
+            if "minimax" in anthropic_model:
+                return ModelType.MINIMAX
+            if "claude" in anthropic_model:
+                return ModelType.ANTHROPIC
+            # 如果是其他模型名，回落到 API Key 检测
+
+        # 3. 检查 API Key 环境变量
+        if os.environ.get("MINIMAX_API_KEY"):
+            return ModelType.MINIMAX
+        if os.environ.get("ZHIPU_API_KEY"):
+            return ModelType.ZHIPU
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            return ModelType.ANTHROPIC
+
+        # 默认使用智谱 AI
         return ModelType.ZHIPU
 
     def _get_api_key(self) -> str:
