@@ -5,6 +5,13 @@ Live-Sync Main Entry - 有声同步主入口
 import subprocess
 import sys
 import os
+import re
+
+# Windows 终端编码支持
+if sys.platform == 'win32':
+    import io
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
 
 # 添加 src 目录到 Python 路径
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -14,6 +21,19 @@ from src.tts_engine import TTSEngine
 from src.audio_player import AudioPlayer
 from src.prompts import format_prompt
 from src.llm_client import LLMClient, ModelType
+
+
+def remove_emoji(text: str) -> str:
+    """移除文本中的 emoji"""
+    emoji_pattern = re.compile("["
+        u"\U0001F600-\U0001F64F"  # emoticons
+        u"\U0001F300-\U0001F5FF"  # symbols & pictographs
+        u"\U0001F680-\U0001F6FF"  # transport & map symbols
+        u"\U0001F1E0-\U0001F1FF"  # flags
+        u"\U00002702-\U000027B0"
+        u"\U000024C2-\U0001F251"
+        "]+", flags=re.UNICODE)
+    return emoji_pattern.sub('', text)
 
 
 def get_git_diff() -> str:
@@ -95,7 +115,9 @@ def plan_brief(plan: str, model: str = None) -> None:
     # 生成并播放语音
     try:
         tts = TTSEngine(voice="male")
-        audio_file = tts.generate(script)
+        # 移除 emoji，避免 TTS 解析错误
+        clean_script = remove_emoji(script)
+        audio_file = tts.generate(clean_script)
         print(f"生成音频: {audio_file}")
 
         player = AudioPlayer()
@@ -125,7 +147,9 @@ def commit_brief(model: str = None) -> None:
     # 生成并播放语音
     try:
         tts = TTSEngine(voice="male")
-        audio_file = tts.generate(script)
+        # 移除 emoji，避免 TTS 解析错误
+        clean_script = remove_emoji(script)
+        audio_file = tts.generate(clean_script)
         print(f"生成音频: {audio_file}")
 
         player = AudioPlayer()
