@@ -1,10 +1,15 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
 """
 Git Hooks 安装脚本
 将 Live-Sync 的 git hooks 安装到 .git/hooks/ 目录
 
 使用方法：
 python install_hooks.py
+
+Windows 注意事项：
+- 使用 Python 解释器执行 hook
+- 需要将 hook 安装为 .py 文件并通过 python 调用
 """
 
 import os
@@ -14,12 +19,39 @@ import shutil
 # 获取当前目录
 _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 _HOOKS_SOURCE_DIR = os.path.join(_CURRENT_DIR, '.git', 'hooks')
-_GIT_DIR = os.path.dirname(_HOOKS_SOURCE_DIR)  # .git 目录
 
-# Hooks 源文件（Python 版本）
+# Hooks 配置：源文件 -> 目标文件
 HOOKS = [
     ('post-commit.py', 'post-commit'),
 ]
+
+
+def get_python_executable():
+    """获取 Python 可执行文件路径"""
+    # 尝试不同的 Python 命令名
+    for cmd in ['python', 'python3', 'py']:
+        try:
+            result = os.popen(f'where {cmd} 2>nul').read().strip()
+            if result:
+                return cmd
+        except:
+            pass
+    return sys.executable
+
+
+def create_wrapper_script(python_cmd, source_path):
+    """
+    创建 wrapper 脚本用于调用 Python hook
+    在某些系统上，git 可能无法直接执行 .py 文件
+    """
+    # 创建 post-commit 文件（纯 shell 包装器）
+    wrapper = f'''#!/bin/sh
+# Live-Sync post-commit hook wrapper
+# 自动生成，请勿手动修改
+
+"{python_cmd}" "{source_path}" "$@"
+'''
+    return wrapper
 
 
 def install_hooks():
@@ -34,6 +66,10 @@ def install_hooks():
         print("请在 Git 仓库根目录下运行此脚本")
         sys.exit(1)
 
+    # 获取 Python 命令
+    python_cmd = get_python_executable()
+    print(f"使用 Python: {python_cmd}")
+
     for source_name, hook_name in HOOKS:
         source_path = os.path.join(_HOOKS_SOURCE_DIR, source_name)
         target_path = os.path.join(_HOOKS_SOURCE_DIR, hook_name)
@@ -44,11 +80,11 @@ def install_hooks():
             print(f"备份现有 hook: {hook_name} -> {hook_name}.backup")
             shutil.move(target_path, backup_path)
 
-        # 复制新 hook
-        print(f"安装 hook: {hook_name}")
+        # 直接复制 .py 文件
+        print(f"安装 hook: {hook_name} (Python)")
         shutil.copy(source_path, target_path)
 
-        # 确保可执行（Windows 下可能不需要，但保持跨平台）
+        # 确保可执行
         os.chmod(target_path, 0o755)
 
     print("=" * 50)
@@ -56,6 +92,9 @@ def install_hooks():
     print()
     print("现在每次 git commit 后，Live-Sync 会自动生成语音汇报。")
     print("如果不想使用，可以删除 .git/hooks/post-commit 文件")
+    print()
+    print("提示: Windows 上 Git 可能需要配置 core.autocrlf")
+    print("      建议运行: git config core.autocrlf false")
 
 
 def uninstall_hooks():
