@@ -10,6 +10,7 @@ import os
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_SCRIPT_DIR, '..'))
 
+from src.config import get_config, get_tts_voice, get_default_model
 from src.tts_engine import TTSEngine
 from src.audio_player import AudioPlayer
 from src.prompts import format_prompt
@@ -59,7 +60,9 @@ def generate_script(template: str, model: str = None, **kwargs) -> str:
     # 格式化 Prompt
     prompt = format_prompt(template, **kwargs)
 
-    # 获取模型类型
+    # 获取模型类型（优先使用参数，否则从配置读取）
+    if model is None:
+        model = get_default_model()
     model_type = ModelType(model.lower()) if model else None
 
     # 调用 LLM
@@ -69,13 +72,14 @@ def generate_script(template: str, model: str = None, **kwargs) -> str:
     return client.generate(prompt)
 
 
-def plan_brief(plan: str, model: str = None) -> None:
+def plan_brief(plan: str, model: str = None, voice: str = None) -> None:
     """
     有声计划 - 为代码计划生成语音简报
 
     Args:
         plan: 代码计划内容
         model: 模型选择
+        voice: 音色选择
     """
     print("正在生成有声计划...")
 
@@ -85,7 +89,8 @@ def plan_brief(plan: str, model: str = None) -> None:
 
     # 生成并播放语音
     try:
-        tts = TTSEngine(voice="male")
+        voice = voice or get_tts_voice()
+        tts = TTSEngine(voice=voice)
         audio_file = tts.generate(script)
         print(f"生成音频: {audio_file}")
 
@@ -96,12 +101,13 @@ def plan_brief(plan: str, model: str = None) -> None:
         print(f"语音生成/播放失败: {e}")
 
 
-def commit_brief(model: str = None) -> None:
+def commit_brief(model: str = None, voice: str = None) -> None:
     """
     有声汇报 - 为 git commit 生成语音汇报
 
     Args:
         model: 模型选择
+        voice: 音色选择
     """
     print("正在生成有声汇报...")
 
@@ -115,7 +121,8 @@ def commit_brief(model: str = None) -> None:
 
     # 生成并播放语音
     try:
-        tts = TTSEngine(voice="male")
+        voice = voice or get_tts_voice()
+        tts = TTSEngine(voice=voice)
         audio_file = tts.generate(script)
         print(f"生成音频: {audio_file}")
 
@@ -126,14 +133,15 @@ def commit_brief(model: str = None) -> None:
         print(f"语音生成/播放失败: {e}")
 
 
-def test_tts() -> None:
+def test_tts(voice: str = None) -> None:
     """测试 TTS 功能"""
     print("测试 TTS 功能...")
 
     test_text = "你好，我是 Live-Sync 语音助手。测试语音生成功能。"
 
     try:
-        tts = TTSEngine(voice="male")
+        voice = voice or get_tts_voice()
+        tts = TTSEngine(voice=voice)
         audio_file = tts.generate(test_text)
         print(f"生成音频: {audio_file}")
 
@@ -166,6 +174,8 @@ def main():
                        help="命令: plan-brief(有声计划), commit-brief(有声汇报), test-tts(测试TTS), test-llm(测试LLM)")
     parser.add_argument("--model", "-m", choices=["minimax", "zhipu", "anthropic"],
                        help="指定模型: minimax, zhipu, anthropic")
+    parser.add_argument("--voice", "-v", choices=["male", "female", "enthusiastic"],
+                       help="指定音色: male(磁性男声), female(亲和女声), enthusiastic(热情男声)")
 
     args = parser.parse_args()
 
@@ -176,13 +186,13 @@ def main():
             print("错误: 需要提供计划内容")
             print("用法: echo '计划内容' | python live_sync.py plan-brief")
             sys.exit(1)
-        plan_brief(plan, model=args.model)
+        plan_brief(plan, model=args.model, voice=args.voice)
 
     elif args.command == "commit-brief":
-        commit_brief(model=args.model)
+        commit_brief(model=args.model, voice=args.voice)
 
     elif args.command == "test-tts":
-        test_tts()
+        test_tts(voice=args.voice)
 
     elif args.command == "test-llm":
         test_llm(model=args.model)

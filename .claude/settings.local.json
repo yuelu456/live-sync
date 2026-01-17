@@ -6,7 +6,20 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(git init)",
-      "Bash(git config:*)"
+      "Bash(git config:*)",
+      "Bash(pip install:*)",
+      "Bash(setx:*)",
+      "Bash(set:*)",
+      "Bash(findstr:*)",
+      "Bash(env:*)",
+      "Bash(where:*)",
+      "Bash(echo:*)",
+      "Bash(where:*)",
+      "Bash(powershell:*)",
+      "Bash(wmic:*)"
+    ],
+    "additionalDirectories": [
+      "d:\\deepseek\\live-sync\\.claude\\plugins\\live-sync\\src"
     ]
   }
 }

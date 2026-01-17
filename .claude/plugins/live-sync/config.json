@@ -1,0 +1,11 @@
+{
+  "background_sound": "both",
+  "background_volume": 0.1,
+  "default_model": "zhipu",
+  "tts_voice": "male",
+  "voice_options": [
+    {"value": "male", "name": "磁性男声", "voice_id": "zh-CN-YunxiNeural", "description": "适合技术汇报、专业场景"},
+    {"value": "female", "name": "亲和女声", "voice_id": "zh-CN-XiaoxiaoNeural", "description": "适合日常同步、进度汇报"},
+    {"value": "enthusiastic", "name": "热情男声", "voice_id": "zh-CN-YunyangNeural", "description": "适合激励场景、活跃气氛"}
+  ]
+}
