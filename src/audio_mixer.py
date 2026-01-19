@@ -296,6 +296,8 @@ class AudioMixer:
         try:
             voice_sound.set_volume(1.0)  # 语音正常音量
             voice_channel = voice_sound.play()
+            # 短暂延迟确保音频开头完整播放
+            pygame.time.wait(50)
 
             if wait and voice_channel:
                 # 等待语音播放完成

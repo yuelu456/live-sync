@@ -119,6 +119,8 @@ class AudioPlayer:
 
         pygame.mixer.music.load(file_path)
         pygame.mixer.music.play()
+        # 短暂延迟确保音频开头完整播放
+        pygame.time.wait(50)
 
         if wait:
             self._wait_for_playback()
