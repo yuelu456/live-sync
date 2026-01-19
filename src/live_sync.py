@@ -6,15 +6,11 @@ import subprocess
 import sys
 import os
 import re
-import logging
+
+from src.logging_utils import setup_logger
 
 # 配置日志
-logger = logging.getLogger("LiveSync")
-logger.setLevel(logging.INFO)
-handler = logging.StreamHandler()
-# 使用英文避免编码问题
-handler.setFormatter(logging.Formatter("[%(name)s] [%(levelname)s] %(message)s"))
-logger.addHandler(handler)
+logger = setup_logger("LiveSync")
 
 # Windows 终端编码支持
 if sys.platform == 'win32':
@@ -30,6 +26,7 @@ from src.tts_engine import TTSEngine
 from src.audio_player import AudioPlayer
 from src.prompts import format_prompt, get_prompt_by_tone
 from src.llm_client import LLMClient, ModelType
+from src.config import get_default_tone, get_voice_options, get_tts_voice
 
 
 def remove_emoji(text: str) -> str:
@@ -132,11 +129,16 @@ def plan_brief(plan: str, model: str = None, tone: str = None) -> None:
     Args:
         plan: 代码计划内容
         model: 模型选择
-        tone: 语气类型 ("encouraging", "excited", "professional")
+        tone: 语气类型 ("encouraging", "excited", "professional")，None 则使用配置默认值
     """
     logger.info("=" * 50)
     logger.info("[plan_brief] Starting plan brief...")
     print("正在生成有声计划...")
+
+    # 如果未指定 tone，使用配置中的默认语气
+    if tone is None:
+        tone = get_default_tone()
+        logger.info(f"[plan_brief] Using default tone from config: {tone}")
 
     # 生成语音脚本
     script = generate_script("plan", model=model, tone=tone, plan=plan)

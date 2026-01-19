@@ -10,8 +10,8 @@ from typing import Optional
 class AutoSuggest:
     """自动建议器"""
 
-    # 触发模式
-    PLAN_PATTERNS = [
+    # 触发模式（字符串列表）
+    PLAN_PATTERNS_STR = [
         r"计划(.*?)如下",
         r"分(.*?)步走",
         r"第一步|第二步|第三步",
@@ -24,13 +24,17 @@ class AutoSuggest:
         r"接下来",
     ]
 
-    COMMIT_PATTERNS = [
+    COMMIT_PATTERNS_STR = [
         r"已经提交",
         r"commit",
         r"已提交",
         r"刚刚 commit",
         r"git commit",
     ]
+
+    # 预编译正则表达式（类级别缓存）
+    _PLAN_PATTERNS = None
+    _COMMIT_PATTERNS = None
 
     # 建议话术
     PLAN_SUGGESTIONS = [
@@ -49,8 +53,23 @@ class AutoSuggest:
     ]
 
     def __init__(self):
+        # 延迟初始化正则表达式（只在第一次需要时编译）
         self.last_plan_detected = False
         self.last_commit_detected = False
+
+    @classmethod
+    def _get_plan_patterns(cls):
+        """获取预编译的计划检测正则表达式"""
+        if cls._PLAN_PATTERNS is None:
+            cls._PLAN_PATTERNS = [re.compile(p, re.IGNORECASE) for p in cls.PLAN_PATTERNS_STR]
+        return cls._PLAN_PATTERNS
+
+    @classmethod
+    def _get_commit_patterns(cls):
+        """获取预编译的 commit 检测正则表达式"""
+        if cls._COMMIT_PATTERNS is None:
+            cls._COMMIT_PATTERNS = [re.compile(p, re.IGNORECASE) for p in cls.COMMIT_PATTERNS_STR]
+        return cls._COMMIT_PATTERNS
 
     def detect_plan(self, text: str) -> bool:
         """
@@ -62,8 +81,8 @@ class AutoSuggest:
         Returns:
             如果检测到计划返回 True
         """
-        for pattern in self.PLAN_PATTERNS:
-            if re.search(pattern, text, re.IGNORECASE):
+        for pattern in self._get_plan_patterns():
+            if pattern.search(text):
                 self.last_plan_detected = True
                 return True
         return False
@@ -78,8 +97,8 @@ class AutoSuggest:
         Returns:
             如果检测到 commit 返回 True
         """
-        for pattern in self.COMMIT_PATTERNS:
-            if re.search(pattern, text, re.IGNORECASE):
+        for pattern in self._get_commit_patterns():
+            if pattern.search(text):
                 self.last_commit_detected = True
                 return True
         return False
