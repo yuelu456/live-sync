@@ -86,53 +86,59 @@ class ThoughtPlanGenerator:
 
         type_name = type_names.get(plan_type, "")
 
-        # 避免重复：如果 description 已经是 type_name 的一部分，就不再拼接
-        if description and description.strip() and description.strip() not in type_name:
-            topic = f"{type_name}{description}"
+        # 避免重复：如果 description 已经包含 type_name，就不再拼接
+        if description and description.strip():
+            # 检查 description 是否已经以 type_name 开头
+            if type_name and description.strip().startswith(type_name):
+                topic = description.strip()
+            elif type_name:
+                topic = f"{type_name}{description.strip()}"
+            else:
+                topic = description.strip()
         else:
-            topic = type_name or description
+            topic = type_name
 
         # 去除可能的"计划"重复
         topic = topic.replace("计划计划", "计划").strip()
 
-        thought = f"好的，我来制定{topic}方案，让我分析一下..."
+        thought = f"已接收 {topic} 需求，正在进行系统性分析..."
         self.broadcaster.broadcast(thought, block=block)
 
     def _broadcast_analyzing(self, area: str, block: bool = True) -> None:
-        """播报正在分析"""
-        thought = f"正在分析{area}..."
+        """播报正在分析（专业版）"""
+        thought = f"正在对 {area} 进行深度分析..."
         self.broadcaster.broadcast(thought, block=block)
 
     def _generate_insights(self, message: str) -> Optional[str]:
-        """根据用户消息动态生成关键分析内容（精简版）"""
+        """根据用户消息动态生成关键技术分析内容（精简版）"""
         import random
 
         # 根据请求类型生成相关内容
         if "临时文件" in message or "清理" in message:
             insights = [
-                "发现临时文件管理不完善：TTS 生成的 mp3 和缓存的 wav 文件可能残留，需要实现自动清理机制。",
-                "分析显示需要实现：程序退出时自动清理、缓存大小限制、过期时间管理。"
+                "经分析，当前临时文件管理机制存在残留风险，需建立完善的生命周期管理策略。",
+                "诊断结果：TTS 音频产物及缓存文件缺乏自动清理机制，建议引入过期策略与容量限制。"
             ]
         elif "性能" in message or "优化" in message:
             insights = [
-                "发现多个性能瓶颈：TTS 同步阻塞、音频重复计算、HTTP 连接未复用。",
-                "分析确定主要优化方向：事件循环复用、缓存策略、连接池配置。"
+                "系统诊断完成，识别到以下性能瓶颈：TTS 同步调用导致阻塞、音频编解码重复计算、HTTP 连接未启用连接池复用。",
+                "性能分析结论：建议从事件循环复用、缓存预加载、连接池配置三个维度进行优化。"
             ]
         elif "开发" in message or "功能" in message:
             insights = [
-                "正在分析功能需求和实现路径...",
-                "已识别核心模块和依赖关系，开始制定开发方案。"
+                "正在评估功能需求复杂度与实现路径依赖关系...",
+                "核心模块及依赖关系已识别，即将输出开发方案。"
             ]
         else:
             insights = [
-                "正在分析需求和实现方案...",
-                "分析完成，开始制定计划。"
+                "需求分析与技术方案制定中...",
+                "分析阶段完成，计划编制即将完成。"
             ]
 
         return random.choice(insights)
 
     def _broadcast_plan_content(self, plan_content: str) -> None:
-        """播报计划核心内容"""
+        """播报计划核心内容（专业版）"""
         import re
 
         # 提取目标
@@ -147,13 +153,13 @@ class ThoughtPlanGenerator:
 
         # 播报目标
         if goal:
-            self.broadcaster.broadcast(f"目标：{goal}", block=True)
+            self.broadcaster.broadcast(f"方案目标：{goal}", block=True)
 
         # 播报步骤（只播报前 3 个最重要的）
         if steps:
-            self.broadcaster.broadcast("实施步骤：", block=True)
+            self.broadcaster.broadcast("执行计划：", block=True)
             for i, step in enumerate(steps[:3], 1):
-                self.broadcaster.broadcast(f"第{i}步：{step}", block=True)
+                self.broadcaster.broadcast(f"阶段 {i}：{step}", block=True)
 
         # 播报验收标准（只播报前 2 个）
         if standards:
@@ -161,7 +167,7 @@ class ThoughtPlanGenerator:
             for std in standards[:2]:
                 self.broadcaster.broadcast(std, block=True)
 
-        self.broadcaster.broadcast("方案播报完毕。", block=True)
+        self.broadcaster.broadcast("方案输出完成。", block=True)
 
 
 def generate_plan_with_broadcast(

@@ -2,9 +2,16 @@
 Live-Sync Main Entry - 有声同步主入口
 提供 plan-brief 和 commit-brief 两个核心功能
 """
-import subprocess
 import sys
 import os
+
+# 添加项目根目录到 Python 路径（必须在其他 import 之前）
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_PROJECT_ROOT = os.path.dirname(_SCRIPT_DIR)
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
+import subprocess
 import re
 
 from src.logging_utils import setup_logger
@@ -17,10 +24,6 @@ if sys.platform == 'win32':
     import io
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
-
-# 添加 src 目录到 Python 路径
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(_SCRIPT_DIR, '..'))
 
 from src.tts_engine import TTSEngine
 from src.audio_player import AudioPlayer
@@ -250,19 +253,52 @@ def test_llm(model: str = None) -> None:
         print(f"测试失败: {e}")
 
 
+def auto_broadcast_command(message: str = None) -> None:
+    """
+    自动检测消息中的计划意图并播报
+
+    Args:
+        message: 用户消息（可选，从 stdin 读取）
+    """
+    logger.info("=" * 50)
+    logger.info("[auto-broadcast] Starting auto broadcast...")
+
+    # 获取消息
+    if message is None:
+        message = sys.stdin.read().strip()
+    if not message:
+        print("错误: 需要提供消息内容")
+        print("用法: echo '帮我制定性能优化计划' | python live_sync.py auto-broadcast")
+        print("或: python live_sync.py auto-broadcast '帮我制定性能优化计划'")
+        sys.exit(1)
+
+    # 导入自动触发模块
+    try:
+        from src.auto_trigger import auto_broadcast
+        if auto_broadcast(message):
+            print("播报完成")
+        else:
+            print("未检测到计划意图")
+    except ImportError as e:
+        print(f"错误: 无法导入自动触发模块: {e}")
+        sys.exit(1)
+
+
 def main():
     """主入口"""
     import argparse
 
     parser = argparse.ArgumentParser(description="Live-Sync: 有声同步")
-    parser.add_argument("command", choices=["plan-brief", "commit-brief", "test-tts", "test-llm"],
-                       help="命令: plan-brief(有声计划), commit-brief(有声汇报), test-tts(测试TTS), test-llm(测试LLM)")
+    parser.add_argument("command", choices=["plan-brief", "commit-brief", "test-tts", "test-llm", "auto-broadcast"],
+                       help="命令: plan-brief(有声计划), commit-brief(有声汇报), test-tts(测试TTS), test-llm(测试LLM), auto-broadcast(自动播报)")
     parser.add_argument("--model", "-m", choices=["minimax", "zhipu", "anthropic"],
                        help="指定模型: minimax, zhipu, anthropic")
     parser.add_argument("--tone", "-t", choices=["encouraging", "excited", "professional"],
                        default="encouraging", help="指定语气: encouraging(鼓励), excited(亢奋), professional(专业)")
     parser.add_argument("--plan-file", "-f",
                        help="从文件读取计划内容")
+    parser.add_argument("message", nargs="*", default=None,
+                       help="auto-broadcast 命令的消息内容")
 
     args = parser.parse_args()
 
@@ -291,6 +327,10 @@ def main():
 
     elif args.command == "test-llm":
         test_llm(model=args.model)
+
+    elif args.command == "auto-broadcast":
+        message = " ".join(args.message) if args.message else None
+        auto_broadcast_command(message=message)
 
 
 if __name__ == "__main__":
