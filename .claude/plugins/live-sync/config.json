@@ -3,6 +3,18 @@
   "background_volume": 0.1,
   "default_model": "zhipu",
   "tts_voice": "male",
+  "default_tone": "professional",
+  "thought_broadcast": {
+    "enabled": true,
+    "voice": "female",
+    "volume": 0.8,
+    "level": "normal"
+  },
+  "tone_options": [
+    {"value": "encouraging", "name": "鼓励型", "description": "温暖鼓励，适合日常计划"},
+    {"value": "excited", "name": "亢奋型", "description": "激情澎湃，适合启动打气"},
+    {"value": "professional", "name": "专业型", "description": "冷静专业，适合正式汇报"}
+  ],
   "voice_options": [
     {"value": "male", "name": "磁性男声", "voice_id": "zh-CN-YunxiNeural", "description": "适合技术汇报、专业场景"},
     {"value": "female", "name": "亲和女声", "voice_id": "zh-CN-XiaoxiaoNeural", "description": "适合日常同步、进度汇报"},

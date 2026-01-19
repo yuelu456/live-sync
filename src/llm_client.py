@@ -6,15 +6,14 @@ import os
 import json
 import httpx
 import logging
+import atexit
 from typing import Optional
 from enum import Enum
 
+from src.logging_utils import setup_logger
+
 # 配置日志
-logger = logging.getLogger("LLM-Client")
-logger.setLevel(logging.INFO)
-handler = logging.StreamHandler()
-handler.setFormatter(logging.Formatter("[LLM-Client] [%(levelname)s] %(message)s"))
-logger.addHandler(handler)
+logger = setup_logger("LLM-Client")
 
 
 class ModelType(Enum):
@@ -43,6 +42,16 @@ class LLMClient:
         },
     }
 
+    # 类级别的共享 HTTP 客户端（连接池）
+    _http_client = None
+    # HTTP 客户端配置
+    _HTTP_TIMEOUT = 60.0
+    _HTTP_LIMITS = httpx.Limits(
+        max_keepalive_connections=5,
+        max_connections=10,
+        keepalive_expiry=30.0
+    )
+
     def __init__(self, model_type: ModelType = None):
         """
         初始化 LLM 客户端
@@ -53,6 +62,25 @@ class LLMClient:
         self.model_type = model_type or self._detect_model()
         self.config = self.CONFIGS[self.model_type]
         logger.info(f"LLMClient initialized, model: {self.model_type.value} ({self.config['model']})")
+
+    @classmethod
+    def _get_http_client(cls) -> httpx.Client:
+        """获取或创建共享的 HTTP 客户端（连接池）"""
+        if cls._http_client is None or cls._http_client.is_closed:
+            cls._http_client = httpx.Client(
+                timeout=cls._HTTP_TIMEOUT,
+                limits=cls._HTTP_LIMITS
+            )
+            logger.debug("Created new HTTP client with connection pool")
+        return cls._http_client
+
+    @classmethod
+    def close_http_client(cls):
+        """关闭共享的 HTTP 客户端"""
+        if cls._http_client is not None and not cls._http_client.is_closed:
+            cls._http_client.close()
+            cls._http_client = None
+            logger.debug("HTTP client closed")
 
     def _detect_model(self) -> ModelType:
         """从环境变量检测使用的模型"""
@@ -139,23 +167,24 @@ class LLMClient:
                 "temperature": 0.7,
             }
 
-            with httpx.Client(timeout=60.0) as client:
-                response = client.post(
-                    self.config["base_url"],
-                    headers=headers,
-                    json=data
-                )
-                response.raise_for_status()
-                result = response.json()
+            # 使用共享的 HTTP 客户端（连接池）
+            client = self._get_http_client()
+            response = client.post(
+                self.config["base_url"],
+                headers=headers,
+                json=data
+            )
+            response.raise_for_status()
+            result = response.json()
 
-                # MiniMax 响应格式
-                if "choices" in result:
-                    return result["choices"][0]["message"]["content"].strip()
+            # MiniMax 响应格式
+            if "choices" in result:
+                return result["choices"][0]["message"]["content"].strip()
 
             return self._get_fallback_response(prompt)
 
         except Exception as e:
-            print(f"MiniMax API 错误: {e}")
+            logger.error(f"MiniMax API 错误: {e}")
             return self._get_fallback_response(prompt)
 
     def _call_zhipu(self, prompt: str, api_key: str, max_tokens: int) -> str:
@@ -176,23 +205,24 @@ class LLMClient:
                 "temperature": 0.7,
             }
 
-            with httpx.Client(timeout=60.0) as client:
-                response = client.post(
-                    self.config["base_url"],
-                    headers=headers,
-                    json=data
-                )
-                response.raise_for_status()
-                result = response.json()
+            # 使用共享的 HTTP 客户端（连接池）
+            client = self._get_http_client()
+            response = client.post(
+                self.config["base_url"],
+                headers=headers,
+                json=data
+            )
+            response.raise_for_status()
+            result = response.json()
 
-                # 智谱响应格式
-                if "choices" in result:
-                    return result["choices"][0]["message"]["content"].strip()
+            # 智谱响应格式
+            if "choices" in result:
+                return result["choices"][0]["message"]["content"].strip()
 
             return self._get_fallback_response(prompt)
 
         except Exception as e:
-            print(f"智谱 AI API 错误: {e}")
+            logger.error(f"智谱 AI API 错误: {e}")
             return self._get_fallback_response(prompt)
 
     def _call_anthropic(self, prompt: str, api_key: str, max_tokens: int) -> str:
@@ -228,6 +258,10 @@ class LLMClient:
             "model_type": client.model_type.value,
             "model_name": client.config["model"],
         }
+
+
+# 注册程序退出时关闭 HTTP 客户端
+atexit.register(LLMClient.close_http_client)
 
 
 def generate_script(prompt: str, model: str = None, max_tokens: int = 500) -> str:

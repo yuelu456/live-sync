@@ -5,8 +5,6 @@ Audio Player - 音频播放模块
 """
 import os
 import platform
-import json
-import logging
 from typing import Optional
 
 try:
@@ -14,51 +12,52 @@ try:
 except ImportError:
     pygame = None
 
+# 导入统一的配置和日志模块
+from src.config import get_config, get_background_sound, get_background_volume
+from src.logging_utils import setup_logger
+
 # 配置日志
-logger = logging.getLogger("AudioPlayer")
-logger.setLevel(logging.INFO)
-handler = logging.StreamHandler()
-handler.setFormatter(logging.Formatter("[AudioPlayer] [%(levelname)s] %(message)s"))
-logger.addHandler(handler)
+logger = setup_logger("AudioPlayer")
 
 
 class AudioPlayer:
-    """音频播放器"""
+    """音频播放器（单例模式）"""
 
     # 默认背景音配置
     DEFAULT_BG_SOUND = "both"  # keyboard + office
     DEFAULT_BG_VOLUME = 0.1    # 10%
 
+    # 单例实例
+    _instance = None
+    _initialized = False
+
+    def __new__(cls):
+        """单例模式实现"""
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
     def __init__(self):
-        """初始化音频播放器"""
+        """初始化音频播放器（只执行一次）"""
+        if self._initialized:
+            return
+
         if pygame is None:
             raise ImportError("请安装 pygame: pip install pygame")
 
-        # 加载配置
-        self.config = self._load_config()
-        logger.info(f"AudioPlayer initialized, bg_sound: {self.config.get('background_sound')}, volume: {self.config.get('background_volume')}")
+        # 从统一配置模块加载配置
+        self.config = get_config()
+        self._bg_sound = get_background_sound()
+        self._bg_volume = get_background_volume()
 
-    def _load_config(self) -> dict:
-        """加载配置文件"""
-        config_file = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            'config.json'
-        )
+        # 初始化 pygame mixer（只初始化一次）
+        if not pygame.mixer.get_init():
+            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
+            logger.info(f"AudioPlayer initialized with mixer, bg_sound: {self._bg_sound}")
+        else:
+            logger.debug("AudioPlayer reusing existing mixer")
 
-        default_config = {
-            "background_sound": self.DEFAULT_BG_SOUND,
-            "background_volume": self.DEFAULT_BG_VOLUME
-        }
-
-        if os.path.exists(config_file):
-            try:
-                with open(config_file, 'r', encoding='utf-8') as f:
-                    config = json.load(f)
-                    return {**default_config, **config}
-            except:
-                pass
-
-        return default_config
+        self._initialized = True
 
     def _wait_for_playback(self, duration_ms: int = 100) -> bool:
         """
@@ -102,9 +101,7 @@ class AudioPlayer:
         if use_mixer and bg_sound:
             from src.audio_mixer import AudioMixer
 
-            volume = bg_volume if bg_volume is not None else self.config.get(
-                "background_volume", self.DEFAULT_BG_VOLUME
-            )
+            volume = bg_volume if bg_volume is not None else self._bg_volume
 
             mixer = AudioMixer(bg_volume=volume)
             mixer.play_with_background(
@@ -116,14 +113,17 @@ class AudioPlayer:
             return
 
         # 普通播放模式（无背景音）
-        pygame.mixer.init()
+        # 确保 mixer 已初始化（单例模式下通常已初始化）
+        if not pygame.mixer.get_init():
+            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
+
         pygame.mixer.music.load(file_path)
         pygame.mixer.music.play()
 
         if wait:
             self._wait_for_playback()
 
-        pygame.mixer.quit()
+        # 不再调用 quit()，保持 mixer 活跃以复用
 
         # 清理临时文件
         try:
@@ -148,9 +148,7 @@ class AudioPlayer:
             bg_volume: 背景音音量，默认从配置读取
             wait: 是否等待播放完成
         """
-        sound = bg_sound if bg_sound else self.config.get(
-            "background_sound", self.DEFAULT_BG_SOUND
-        )
+        sound = bg_sound if bg_sound else self._bg_sound
         self.play(file_path, bg_sound=sound, bg_volume=bg_volume, wait=wait)
 
     def play_simple(self, file_path: str, wait: bool = True) -> None:

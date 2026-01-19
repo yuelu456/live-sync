@@ -4,7 +4,6 @@ Audio Mixer - 音频混合器
 """
 import os
 import wave
-import struct
 import random
 import tempfile
 from typing import Optional, List
@@ -14,6 +13,13 @@ try:
 except ImportError:
     pygame = None
 
+# 导入统一的配置和日志模块
+from src.config import get_background_volume
+from src.logging_utils import setup_logger
+
+# 配置日志
+logger = setup_logger("AudioMixer")
+
 
 class AudioMixer:
     """音频混合器 - 同时播放语音和背景音"""
@@ -21,11 +27,20 @@ class AudioMixer:
     # 默认背景音配置
     DEFAULT_BG_VOLUME = 0.1  # 10%
     MAX_BG_VOLUME = 0.15     # 15%
+    DEFAULT_VOICE_DURATION = 30  # 默认语音时长（秒）
 
     # 背景音类型
     SOUND_KEYBOARD = "keyboard"
     SOUND_OFFICE = "office"
     SOUND_BOTH = "both"
+
+    # 类级别的噪声缓存：{ (type, duration): file_path }
+    _noise_cache = {}
+    # 缓存的最大时长（秒）
+    _CACHE_MAX_DURATION = 300  # 5分钟
+
+    # 预编译的正则表达式用于查找文件
+    _FILE_EXTENSIONS = ['.wav', '.mp3', '.ogg']
 
     def __init__(self, bg_volume: float = None):
         """
@@ -39,6 +54,7 @@ class AudioMixer:
 
         self.bg_volume = bg_volume if bg_volume else self.DEFAULT_BG_VOLUME
         self.sounds_dir = self._get_sounds_dir()
+        logger.debug(f"AudioMixer initialized, bg_volume: {self.bg_volume}")
 
     def _get_sounds_dir(self) -> str:
         """获取背景音目录"""
@@ -75,23 +91,35 @@ class AudioMixer:
         Returns:
             WAV 文件路径
         """
+        # 检查缓存
+        cache_key = ('white_noise', duration, volume)
+        if cache_key in self._noise_cache and os.path.exists(self._noise_cache[cache_key]):
+            logger.debug(f"Using cached white noise: duration={duration}s")
+            return self._noise_cache[cache_key]
+
         sample_rate = 44100
         num_samples = int(sample_rate * duration)
 
-        # 生成白噪声数据
-        noise_data = []
+        # 使用数组模块优化内存分配
+        import array
+        noise_data = array.array('h')
         for _ in range(num_samples):
             value = int((random.random() * 2 - 1) * 32767 * volume)
-            noise_data.append(struct.pack('<h', value))
+            noise_data.append(value)
 
         # 创建 WAV 文件
-        temp_file = os.path.join(tempfile.gettempdir(), f"whitenoise_{int(duration)}s.wav")
+        temp_file = os.path.join(tempfile.gettempdir(), f"whitenoise_{int(duration)}s_v{int(volume*100)}.wav")
 
         with wave.open(temp_file, 'w') as wav_file:
             wav_file.setnchannels(1)  # 单声道
             wav_file.setsampwidth(2)  # 2 bytes = 16-bit
             wav_file.setframerate(sample_rate)
-            wav_file.writeframes(b''.join(noise_data))
+            wav_file.writeframes(noise_data.tobytes())
+
+        # 缓存结果（如果时长在范围内）
+        if duration <= self._CACHE_MAX_DURATION:
+            self._noise_cache[cache_key] = temp_file
+            logger.debug(f"Cached white noise: duration={duration}s")
 
         return temp_file
 
@@ -106,24 +134,36 @@ class AudioMixer:
         Returns:
             WAV 文件路径
         """
+        # 检查缓存
+        cache_key = ('office_noise', duration, volume)
+        if cache_key in self._noise_cache and os.path.exists(self._noise_cache[cache_key]):
+            logger.debug(f"Using cached office noise: duration={duration}s")
+            return self._noise_cache[cache_key]
+
         sample_rate = 44100
         num_samples = int(sample_rate * duration)
 
-        # 生成更柔和的噪声（低频更多）
-        noise_data = []
+        # 使用数组模块优化内存分配
+        import array
+        noise_data = array.array('h')
         for i in range(num_samples):
             # 添加一些规律性，模拟空调/环境声
             base = random.random() * 0.3 + random.random() * 0.3
             value = int(base * 32767 * volume * 0.5)
-            noise_data.append(struct.pack('<h', value))
+            noise_data.append(value)
 
-        temp_file = os.path.join(tempfile.gettempdir(), f"officenoise_{int(duration)}s.wav")
+        temp_file = os.path.join(tempfile.gettempdir(), f"officenoise_{int(duration)}s_v{int(volume*100)}.wav")
 
         with wave.open(temp_file, 'w') as wav_file:
             wav_file.setnchannels(1)
             wav_file.setsampwidth(2)
             wav_file.setframerate(sample_rate)
-            wav_file.writeframes(b''.join(noise_data))
+            wav_file.writeframes(noise_data.tobytes())
+
+        # 缓存结果
+        if duration <= self._CACHE_MAX_DURATION:
+            self._noise_cache[cache_key] = temp_file
+            logger.debug(f"Cached office noise: duration={duration}s")
 
         return temp_file
 
@@ -162,28 +202,41 @@ class AudioMixer:
 
     def _generate_keyboard_sound(self, duration: float) -> str:
         """生成模拟键盘打字声"""
+        # 检查缓存
+        cache_key = ('keyboard_sound', duration, self.bg_volume)
+        if cache_key in self._noise_cache and os.path.exists(self._noise_cache[cache_key]):
+            logger.debug(f"Using cached keyboard sound: duration={duration}s")
+            return self._noise_cache[cache_key]
+
         sample_rate = 44100
         num_samples = int(sample_rate * duration)
 
-        # 随机生成打字声
-        noise_data = []
+        # 使用数组模块优化内存分配
+        import array
+        noise_data = array.array('h')
+
         for i in range(num_samples):
             # 模拟打字：稀疏的点击声
             if random.random() < 0.02:  # 2% 的概率产生点击
                 # 短促的点击声
                 for _ in range(50):  # 50个采样点的点击
                     value = int(random.randint(-10000, 10000) * self.bg_volume)
-                    noise_data.append(struct.pack('<h', value))
+                    noise_data.append(value)
             else:
-                noise_data.append(b'\x00\x00')
+                noise_data.append(0)
 
-        temp_file = os.path.join(tempfile.gettempdir(), f"keyboard_{int(duration)}s.wav")
+        temp_file = os.path.join(tempfile.gettempdir(), f"keyboard_{int(duration)}s_v{int(self.bg_volume*100)}.wav")
 
         with wave.open(temp_file, 'w') as wav_file:
             wav_file.setnchannels(1)
             wav_file.setsampwidth(2)
             wav_file.setframerate(sample_rate)
-            wav_file.writeframes(b''.join(noise_data))
+            wav_file.writeframes(noise_data.tobytes())
+
+        # 缓存结果
+        if duration <= self._CACHE_MAX_DURATION:
+            self._noise_cache[cache_key] = temp_file
+            logger.debug(f"Cached keyboard sound: duration={duration}s")
 
         return temp_file
 
@@ -208,14 +261,20 @@ class AudioMixer:
 
         volume = bg_volume if bg_volume is not None else self.bg_volume
 
-        pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
+        # 确保 mixer 已初始化
+        if not pygame.mixer.get_init():
+            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
+            logger.debug("Pygame mixer initialized")
+        else:
+            logger.debug("Pygame mixer already initialized, reusing")
 
         # 获取语音文件时长
         try:
             voice_sound = pygame.mixer.Sound(voice_file)
             voice_duration = voice_sound.get_length()
-        except:
-            voice_duration = 30  # 默认30秒
+        except Exception as e:
+            logger.warning(f"Failed to get voice duration: {e}")
+            voice_duration = self.DEFAULT_VOICE_DURATION
 
         # 加载并播放背景音
         background_channels = []
@@ -224,11 +283,14 @@ class AudioMixer:
 
             for bg_file in bg_files:
                 if os.path.exists(bg_file):
-                    bg_sound_obj = pygame.mixer.Sound(bg_file)
-                    bg_sound_obj.set_volume(volume)
-                    channel = bg_sound_obj.play(-1)  # -1 表示循环播放
-                    if channel:
-                        background_channels.append(channel)
+                    try:
+                        bg_sound_obj = pygame.mixer.Sound(bg_file)
+                        bg_sound_obj.set_volume(volume)
+                        channel = bg_sound_obj.play(-1)  # -1 表示循环播放
+                        if channel:
+                            background_channels.append(channel)
+                    except Exception as e:
+                        logger.warning(f"Failed to load background sound {bg_file}: {e}")
 
         # 播放语音
         try:
@@ -241,7 +303,7 @@ class AudioMixer:
                     pygame.time.wait(100)
 
         except Exception as e:
-            print(f"播放语音失败: {e}")
+            logger.error(f"播放语音失败: {e}")
 
         # 停止背景音
         for channel in background_channels:
@@ -250,10 +312,9 @@ class AudioMixer:
         # 清理临时文件
         try:
             os.remove(voice_file)
-        except:
-            pass
-
-        pygame.mixer.quit()
+            logger.debug(f"Cleaned up temp file: {voice_file}")
+        except OSError as e:
+            logger.warning(f"Failed to clean up temp file: {e}")
 
     def play(
         self,
@@ -272,43 +333,6 @@ class AudioMixer:
             wait: 是否等待播放完成
         """
         self.play_with_background(voice_file, bg_sound, bg_volume, wait)
-
-
-class ConfigManager:
-    """配置管理器"""
-
-    def __init__(self):
-        self.config_file = self._get_config_file()
-        self.config = self._load_config()
-
-    def _get_config_file(self) -> str:
-        """获取配置文件路径"""
-        return os.path.join(
-            os.path.dirname(os.path.dirname(__file__)),
-            'config.json'
-        )
-
-    def _load_config(self) -> dict:
-        """加载配置"""
-        default_config = {
-            "background_sound": "both",
-            "background_volume": 0.1
-        }
-
-        if os.path.exists(self.config_file):
-            try:
-                import json
-                with open(self.config_file, 'r', encoding='utf-8') as f:
-                    config = json.load(f)
-                    return {**default_config, **config}
-            except:
-                pass
-
-        return default_config
-
-    def get(self, key: str, default=None):
-        """获取配置项"""
-        return self.config.get(key, default)
 
 
 if __name__ == "__main__":
