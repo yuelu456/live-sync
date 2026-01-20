@@ -125,7 +125,7 @@ def generate_script(template: str = "plan", model: str = None, tone: str = None,
     return client.generate(prompt)
 
 
-def plan_brief(plan: str, model: str = None, tone: str = None) -> None:
+def plan_brief(plan: str, model: str = None, tone: str = None, speed: str = "+0%") -> None:
     """
     有声计划 - 为代码计划生成语音简报
 
@@ -133,9 +133,10 @@ def plan_brief(plan: str, model: str = None, tone: str = None) -> None:
         plan: 代码计划内容
         model: 模型选择
         tone: 语气类型 ("encouraging", "excited", "professional")，None 则使用配置默认值
+        speed: 语速设置 ("+0%"默认, "+50%"快, "-25%"慢)
     """
     logger.info("=" * 50)
-    logger.info("[plan_brief] Starting plan brief...")
+    logger.info(f"[plan_brief] Starting plan brief... (speed: {speed})")
     print("正在生成有声计划...")
 
     # 如果未指定 tone，使用配置中的默认语气
@@ -151,7 +152,7 @@ def plan_brief(plan: str, model: str = None, tone: str = None) -> None:
     # 生成并播放语音
     try:
         logger.info("[plan_brief] Starting TTS generation...")
-        tts = TTSEngine(voice="male")
+        tts = TTSEngine(voice="male", rate=speed)
         # 移除 emoji，避免 TTS 解析错误
         clean_script = remove_emoji(script)
         audio_file = tts.generate(clean_script)
@@ -168,15 +169,16 @@ def plan_brief(plan: str, model: str = None, tone: str = None) -> None:
         print(f"语音生成/播放失败: {e}")
 
 
-def commit_brief(model: str = None) -> None:
+def commit_brief(model: str = None, speed: str = "+0%") -> None:
     """
     有声汇报 - 为 git commit 生成语音汇报
 
     Args:
         model: 模型选择
+        speed: 语速设置
     """
     logger.info("=" * 50)
-    logger.info("[commit_brief] Starting commit brief...")
+    logger.info(f"[commit_brief] Starting commit brief... (speed: {speed})")
     print("正在生成有声汇报...")
 
     # 获取 git 改动
@@ -192,7 +194,7 @@ def commit_brief(model: str = None) -> None:
     # 生成并播放语音
     try:
         logger.info("[commit_brief] Starting TTS generation...")
-        tts = TTSEngine(voice="male")
+        tts = TTSEngine(voice="male", rate=speed)
         # 移除 emoji，避免 TTS 解析错误
         clean_script = remove_emoji(script)
         audio_file = tts.generate(clean_script)
@@ -295,6 +297,9 @@ def main():
                        help="指定模型: minimax, zhipu, anthropic")
     parser.add_argument("--tone", "-t", choices=["encouraging", "excited", "professional"],
                        default="encouraging", help="指定语气: encouraging(鼓励), excited(亢奋), professional(专业)")
+    parser.add_argument("--speed", "-s",
+                       default="+0%",
+                       help="语速设置: slow(-25%%), normal(+0%%), fast(+50%%), ultra(+100%%)，或直接写百分比如 +50%%")
     parser.add_argument("--plan-file", "-f",
                        help="从文件读取计划内容")
     parser.add_argument("message", nargs="*", default=None,
@@ -317,10 +322,10 @@ def main():
             print("或: set LIVESYNC_PLAN_CONTENT=计划内容 && python live_sync.py plan-brief")
             print("或: python live_sync.py plan-brief -f plan.txt")
             sys.exit(1)
-        plan_brief(plan, model=args.model, tone=args.tone)
+        plan_brief(plan, model=args.model, tone=args.tone, speed=args.speed)
 
     elif args.command == "commit-brief":
-        commit_brief(model=args.model)
+        commit_brief(model=args.model, speed=args.speed)
 
     elif args.command == "test-tts":
         test_tts()
